@@ -1,69 +1,150 @@
-import Image from "next/image";
+'use client';
+
+import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
+import { fetchConnectionStatus, sendQuery } from './api/fetch';
+import { useRef, useState } from 'react';
+import type { FieldDef } from 'pg';
 
 export default function Home() {
+  const status = useQuery({
+    queryKey: ['statusCheck'],
+    queryFn: () => fetchConnectionStatus(),
+  });
+  const queryMutation = useMutation({ mutationFn: sendQuery });
+  const [query, setQuery] = useState('');
+  console.log(query, queryMutation.data);
+
+  const tableRef = useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const startX = useRef(0);
+  const scrollLeft = useRef(0);
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <main className="min-h-screen bg-slate-950 text-slate-100">
+      <header className="flex h-16 items-center justify-between border-b border-slate-800 px-8">
+        <h1 className="text-xl font-semibold tracking-tight">TrainSQL</h1>
+        {status.isPending ? (
+          <span className="text-sm text-emerald-400 flex gap-2 ">
+            Collegamento al Database in corso{' '}
+            <div className="w-5 h-5 rounded-full animate-spin border-2 border-blue-500"></div>
+          </span>
+        ) : status.data ? (
+          <span className="text-sm text-emerald-400">Database connesso</span>
+        ) : (
+          status.isError && (
+            <div className="flex flex-col">
+              <span className="text-sm text-red-400">
+                Database non connesso
+              </span>
+              <button onClick={() => status.refetch()} className="border px-2 ">
+                Riprova
+              </button>
+            </div>
+          )
+        )}
+      </header>
+      <div className="mx-auto max-w-[1600px] space-y-6 p-8">
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-medium">Query SQL</h2>
+
+            <button
+              onClick={() => queryMutation.mutate(query)}
+              className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium hover:bg-blue-500"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+              Esegui query
+            </button>
+          </div>
+
+          <textarea
+            className="min-h-48 w-full resize-y rounded-lg border border-slate-700 bg-slate-950 p-4 font-mono text-sm text-slate-200 outline-none focus:border-blue-500"
+            placeholder="Scrivi la tua query SQL..."
+            spellCheck={false}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </section>
+
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-medium">Risultati</h2>
+
+            <span className="text-sm text-slate-400">{queryMutation.data ? queryMutation.data.rowsNumber : 'Nessun risultato' }</span>
+          </div>
+
+          {queryMutation.isPending ? (
+            <div className="flex min-h-64 items-center justify-center rounded-lg border border-dashed border-slate-700 text-sm text-slate-500">
+              Raccogliendo la risposta...
+            </div>
+          ) : queryMutation.isIdle ? (
+            <div className="flex min-h-64 items-center justify-center rounded-lg border border-dashed border-slate-700 text-sm text-slate-500">
+              Esegui una query per vedere dei risultati
+            </div>
+          ) : queryMutation.isSuccess ? (
+            <div className="flex  items-center justify-center rounded-lg border border-dashed border-slate-700 text-sm text-slate-300 w-full  ">
+              <div
+                ref={tableRef}
+                className={`select-none cursor-grab active:cursor-grabbing rounded-lg border border-slate-700 w-full max-h-100 overflow-scroll min-h-80 ${
+                  isDragging ? 'select-none' : ''
+                }`}
+                onMouseDown={(e) => {
+                  setIsDragging(true);
+                  startX.current = e.pageX - e.currentTarget.offsetLeft;
+                  scrollLeft.current = e.currentTarget.scrollLeft;
+                }}
+                onMouseUp={() => setIsDragging(false)}
+                onMouseLeave={() => setIsDragging(false)}
+                onMouseMove={(e) => {
+                  if (!isDragging) return;
+
+                  e.preventDefault();
+
+                  const x = e.pageX - e.currentTarget.offsetLeft;
+                  const distance = (x - startX.current) * 1.5;
+
+                  e.currentTarget.scrollLeft = scrollLeft.current - distance;
+                }}
+              >
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-800 text-slate-300  ">
+                    <tr>
+                      {(queryMutation.data.columns as FieldDef[]).map(
+                        (column, index) => (
+                          <th
+                            key={index}
+                            className="whitespace-nowrap px-4 py-3 border-r last:border-0 "
+                          >
+                            {column.name}
+                          </th>
+                        ),
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(queryMutation.data.rows as unknown[])?.map(
+                      (row, rowIndex) => (
+                        <tr
+                          key={rowIndex}
+                          className="border-t border-slate-800 hover:bg-slate-700 hover:text-cyan-400"
+                        >
+                          {row.map((value, columnIndex) => (
+                            <td
+                              key={columnIndex}
+                              className="whitespace-nowrap px-4 py-3 border-r border-b border-slate-600 last:border-r-0 "
+                            >
+                              {String(value ?? 'NULL')}
+                            </td>
+                          ))}
+                        </tr>
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              </div>{' '}
+            </div>
+          ) : (
+            ''
+          )}
+        </section>
+      </div>
+    </main>
   );
 }
