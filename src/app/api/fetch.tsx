@@ -16,9 +16,12 @@ export async function sendQuery(query: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ query }),
   });
+
+  const data = await res.json();
+
   if (!res.ok) {
-    throw new Error('Errore durante l’esecuzione della query');
+    throw new Error(data.message);
   }
 
-  return res.json();
+  return data;
 }

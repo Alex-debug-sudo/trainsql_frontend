@@ -11,7 +11,7 @@ export default function Home() {
     queryFn: () => fetchConnectionStatus(),
   });
   const queryMutation = useMutation({ mutationFn: sendQuery });
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState('select * from asset limit 5');
   console.log(query, queryMutation.data);
 
   const tableRef = useRef<HTMLDivElement>(null);
@@ -59,6 +59,7 @@ export default function Home() {
             className="min-h-48 w-full resize-y rounded-lg border border-slate-700 bg-slate-950 p-4 font-mono text-sm text-slate-200 outline-none focus:border-blue-500"
             placeholder="Scrivi la tua query SQL..."
             spellCheck={false}
+            value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </section>
@@ -67,7 +68,11 @@ export default function Home() {
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-medium">Risultati</h2>
 
-            <span className="text-sm text-slate-400">{queryMutation.data ? queryMutation.data.rowsNumber : 'Nessun risultato' }</span>
+            <span className="text-sm text-slate-400">
+              {queryMutation.data
+                ? queryMutation.data.rowsNumber
+                : 'Nessun risultato'}
+            </span>
           </div>
 
           {queryMutation.isPending ? (
@@ -106,7 +111,7 @@ export default function Home() {
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-800 text-slate-300  ">
                     <tr>
-                      {(queryMutation.data.columns as FieldDef[]).map(
+                      {(queryMutation.data.columns as FieldDef[])?.map(
                         (column, index) => (
                           <th
                             key={index}
@@ -119,29 +124,39 @@ export default function Home() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(queryMutation.data.rows as unknown[])?.map(
-                      (row, rowIndex) => (
+                    {queryMutation.data.rows?.map(
+                      (row: unknown, rowIndex: number) => (
                         <tr
                           key={rowIndex}
                           className="border-t border-slate-800 hover:bg-slate-700 hover:text-cyan-400"
                         >
-                          {row.map((value, columnIndex) => (
-                            <td
-                              key={columnIndex}
-                              className="whitespace-nowrap px-4 py-3 border-r border-b border-slate-600 last:border-r-0 "
-                            >
-                              {String(value ?? 'NULL')}
-                            </td>
-                          ))}
+                          {queryMutation.data.columns?.map(
+                            (column: FieldDef, columnIndex: number) => {
+                              const value = Array.isArray(row)
+                                ? row[columnIndex]
+                                : (row as Record<string, unknown>)[column.name];
+
+                              return (
+                                <td
+                                  key={columnIndex}
+                                  className="whitespace-nowrap px-4 py-3 border-r border-b border-slate-600 last:border-r-0"
+                                >
+                                  {String(value ?? 'NULL')}
+                                </td>
+                              );
+                            },
+                          )}
                         </tr>
                       ),
                     )}
                   </tbody>
                 </table>
-              </div>{' '}
+              </div>
             </div>
           ) : (
-            ''
+            queryMutation.isError && (
+              <div className="text-red-500">{queryMutation.error.message}</div>
+            )
           )}
         </section>
       </div>
